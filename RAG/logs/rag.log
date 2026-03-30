@@ -1,0 +1,46 @@
+2026-03-29 22:41:43,031 | INFO | Use pytorch device_name: cpu
+2026-03-29 22:41:43,031 | INFO | Load pretrained SentenceTransformer: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+2026-03-29 22:42:53,146 | WARNING | '[Errno 101] Network is unreachable' thrown while requesting HEAD https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/main/./modules.json
+2026-03-29 22:42:53,146 | WARNING | Retrying in 1s [Retry 1/5].
+2026-03-29 22:42:54,147 | WARNING | No sentence-transformers model found with name sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2. Creating a new one with mean pooling.
+2026-03-29 22:44:04,259 | WARNING | '[Errno 101] Network is unreachable' thrown while requesting HEAD https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/main/adapter_config.json
+2026-03-29 22:44:04,259 | WARNING | Retrying in 1s [Retry 1/5].
+2026-03-29 22:54:03,197 | INFO | Use pytorch device_name: cuda:0
+2026-03-29 22:54:03,197 | INFO | Load pretrained SentenceTransformer: RAG/Bert_model/embedding_model
+2026-03-29 22:54:03,197 | WARNING | No sentence-transformers model found with name RAG/Bert_model/embedding_model. Creating a new one with mean pooling.
+2026-03-29 23:03:00,979 | INFO | Use pytorch device_name: cuda:0
+2026-03-29 23:03:00,979 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-29 23:03:17,208 | INFO | Use pytorch device_name: cuda:0
+2026-03-29 23:03:17,208 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-29 23:03:18,325 | INFO | BM25 index refreshed with 113 chunks
+2026-03-29 23:13:57,900 | INFO | Use pytorch device_name: cuda:0
+2026-03-29 23:13:57,900 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-29 23:13:59,012 | INFO | BM25 index refreshed with 113 chunks
+2026-03-29 23:25:52,834 | INFO | Use pytorch device_name: cuda:0
+2026-03-29 23:25:52,834 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-29 23:25:53,986 | INFO | BM25 index refreshed with 113 chunks
+2026-03-29 23:57:20,487 | INFO | Use pytorch device_name: cuda:0
+2026-03-29 23:57:20,487 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-29 23:57:21,651 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 11:59:47,751 | INFO | Use pytorch device_name: cuda:0
+2026-03-30 11:59:47,752 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-30 11:59:46,937 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 12:00:46,688 | INFO | Use pytorch device_name: cuda:0
+2026-03-30 12:00:46,688 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-30 12:00:47,907 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 12:05:23,328 | INFO | Use pytorch device_name: cuda:0
+2026-03-30 12:05:23,328 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-30 12:05:24,645 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 12:05:24,880 | INFO | ask done in 233 ms, citations=2
+2026-03-30 12:05:43,511 | INFO | Use pytorch device_name: cuda:0
+2026-03-30 12:05:43,511 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-30 12:05:44,725 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 12:05:45,068 | INFO | ask done in 340 ms, citations=1
+2026-03-30 12:05:50,368 | INFO | Use pytorch device_name: cuda:0
+2026-03-30 12:05:50,368 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-30 12:05:51,544 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 12:05:51,843 | INFO | ask done in 297 ms, citations=1
+2026-03-30 12:05:55,060 | INFO | Use pytorch device_name: cuda:0
+2026-03-30 12:05:55,061 | INFO | Load pretrained SentenceTransformer: /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+2026-03-30 12:05:56,237 | INFO | BM25 index refreshed with 113 chunks
+2026-03-30 12:05:56,540 | INFO | ask done in 301 ms, citations=1
