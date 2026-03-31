@@ -251,6 +251,34 @@ class PaperGraphBuilder:
                 return candidate[:120]
         return fallback
 
+    def _extract_media_placeholders(self, text: str) -> tuple[list[str], list[str]]:
+        raw = text or ""
+
+        formula_matches: list[str] = []
+        image_matches: list[str] = []
+
+        formula_patterns = [
+            r"(?:式|公式)\s*[（(]?\d+[)）]?",
+            r"(?:Eq\.?|Equation)\s*[（(]?\d+[)）]?",
+            r"\$[^$\n]{1,160}\$",
+            r"\\(?:frac|sum|int|sqrt|alpha|beta|gamma|theta|lambda|mu|sigma|omega)\b",
+        ]
+        image_patterns = [
+            r"(?:图|图像|图片|附图)\s*[（(]?\d+[)）]?",
+            r"(?:Fig\.?|Figure)\s*[（(]?\d+[)）]?",
+            r"!\[[^\]]*\]\([^)]*\)",
+        ]
+
+        for pattern in formula_patterns:
+            formula_matches.extend(m.group(0).strip() for m in re.finditer(pattern, raw, re.IGNORECASE))
+        for pattern in image_patterns:
+            image_matches.extend(m.group(0).strip() for m in re.finditer(pattern, raw, re.IGNORECASE))
+
+        # Preserve order while deduplicating and cap payload size.
+        formula_placeholders = list(dict.fromkeys([m for m in formula_matches if m]))[:4]
+        image_placeholders = list(dict.fromkeys([m for m in image_matches if m]))[:4]
+        return formula_placeholders, image_placeholders
+
     def _process_pdf(self, pdf_path: Path) -> None:
         logger.info("Processing %s", pdf_path)
 
@@ -291,6 +319,7 @@ class PaperGraphBuilder:
 
                 chunk_counter += 1
                 chunk_id = f"chunk_{paper_id}_{chunk_counter:05d}"
+                formula_placeholders, image_placeholders = self._extract_media_placeholders(paragraph)
                 chunk = Chunk(
                     id=chunk_id,
                     paper_id=paper_id,
@@ -301,6 +330,10 @@ class PaperGraphBuilder:
                     chunk_index=chunk_counter,
                     section_title=current_section,
                     paragraph_index=p_idx,
+                    contains_formula=bool(formula_placeholders),
+                    contains_image=bool(image_placeholders),
+                    formula_placeholders=formula_placeholders,
+                    image_placeholders=image_placeholders,
                 )
                 self.graph.add_chunk(chunk)
 

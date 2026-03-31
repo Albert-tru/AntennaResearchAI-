@@ -79,6 +79,10 @@ class Chunk:
     chunk_index: int = 0
     section_title: str = "Unknown"
     paragraph_index: int = 0
+    contains_formula: bool = False
+    contains_image: bool = False
+    formula_placeholders: list[str] = field(default_factory=list)
+    image_placeholders: list[str] = field(default_factory=list)
     created_at: datetime = field(default_factory=datetime.now)
 
     def to_dict(self) -> dict[str, Any]:

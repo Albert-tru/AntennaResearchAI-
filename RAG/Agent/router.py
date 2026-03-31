@@ -31,6 +31,13 @@ class QueryRouter:
             "换算",
             "单位",
             "阻抗",
+            "波长",
+            "wavelength",
+            "s11",
+            "增益",
+            "频率对应",
+            "增益对应",
+            "s11对应",
             "estimate",
             "calculate",
             "convert",
@@ -87,6 +94,15 @@ class QueryRouter:
             "vs",
         )
         has_relation_intent = any(w in text for w in relation_words)
+
+        has_wavelength_intent = ("波长" in text) or ("wavelength" in text)
+        if freq_hits and has_wavelength_intent:
+            return RouterDecision(
+                route="tool",
+                confidence=0.95,
+                reason="frequency_wavelength_direct_tool_rule",
+                matched_keywords=freq_hits + ["波长" if "波长" in text else "wavelength"],
+            )
 
         if tool_hits and len(tool_hits) >= len(graph_hits):
             confidence = min(0.98, 0.60 + 0.10 * len(tool_hits))

@@ -1,4 +1,4 @@
-"""Celery 应用初始化。"""
+"""Celery app bootstrap for async simulation tasks."""
 
 from __future__ import annotations
 
@@ -9,7 +9,14 @@ from celery import Celery
 BROKER = os.getenv("CELERY_BROKER_URL", os.getenv("REDIS_URL", "redis://localhost:6379/0"))
 BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
 
-celery_app = Celery("rag_cst", broker=BROKER, backend=BACKEND)
+# Explicitly include task modules so worker startup always registers tasks.
+celery_app = Celery(
+    "rag_cst",
+    broker=BROKER,
+    backend=BACKEND,
+    include=["tasks.simulation_tasks"],
+)
+
 celery_app.conf.update(
     task_serializer="json",
     result_serializer="json",

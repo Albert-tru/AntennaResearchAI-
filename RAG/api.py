@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+import threading
 
 import chromadb
 from fastapi import FastAPI, HTTPException, Query
@@ -138,49 +139,62 @@ _graph_retriever: GraphRetriever | None = None
 semaphore = asyncio.Semaphore(max(1, cfg.max_concurrency))
 _offline_graph_cache: PaperGraph | None = None
 _offline_graph_mtime: float | None = None
+_init_lock = threading.Lock()
 
 app = FastAPI(title="AntennaResearchAI RAG API", version="1.1")
 
 
-def _init_runtime_background() -> None:
-    """Background initialization of runtime, graph, and graph_retriever."""
+def _ensure_runtime_initialized() -> None:
+    """Initialize runtime/graph exactly once, safe for concurrent requests."""
     global _runtime, _graph, _graph_retriever
-    logger.info("Background: Initializing runtime and graph...")
-    try:
-        _runtime = _build_runtime(cfg)
-        _graph = build_workflow(_runtime)
-        _graph_retriever = GraphRetriever(base_retriever=_runtime.retriever, hops=cfg.graph_hops)
+
+    if _runtime is not None and _graph is not None and _graph_retriever is not None:
+        return
+
+    with _init_lock:
+        if _runtime is not None and _graph is not None and _graph_retriever is not None:
+            return
+
+        logger.info("Initializing runtime and graph...")
+        runtime = _build_runtime(cfg)
+        graph = build_workflow(runtime)
+        graph_retriever = GraphRetriever(base_retriever=runtime.retriever, hops=cfg.graph_hops)
+
+        _runtime = runtime
+        _graph = graph
+        _graph_retriever = graph_retriever
         logger.info("Runtime, graph, and graph_retriever initialized successfully")
-    except Exception as exc:
-        logger.error(f"Failed to initialize runtime: {exc}", exc_info=True)
 
 
 @app.on_event("startup")
-async def startup_event() ->None:
-    """Start background initialization without blocking."""
+async def startup_event() -> None:
+    """Start runtime initialization in background to keep API responsive during model warmup."""
     logger.info("API startup: Starting background initialization...")
-    asyncio.create_task(asyncio.to_thread(_init_runtime_background))
+    asyncio.create_task(asyncio.to_thread(_ensure_runtime_initialized))
     logger.info("API startup: Server ready (background initialization in progress)")
 
 
 def _get_runtime() -> Runtime:
-    """Get the initialized runtime or raise error."""
+    """Get runtime, lazily initializing if needed."""
+    _ensure_runtime_initialized()
     if _runtime is None:
-        raise RuntimeError("Runtime not initialized. API may still be starting up.")
+        raise RuntimeError("Runtime initialization failed.")
     return _runtime
 
 
 def _get_graph():
-    """Get the initialized graph or raise error."""
+    """Get workflow graph, lazily initializing if needed."""
+    _ensure_runtime_initialized()
     if _graph is None:
-        raise RuntimeError("Graph not initialized. API may still be starting up.")
+        raise RuntimeError("Graph initialization failed.")
     return _graph
 
 
 def _get_graph_retriever() -> GraphRetriever:
-    """Get the initialized graph_retriever or raise error."""
+    """Get graph retriever, lazily initializing if needed."""
+    _ensure_runtime_initialized()
     if _graph_retriever is None:
-        raise RuntimeError("Graph retriever not initialized. API may still be starting up.")
+        raise RuntimeError("Graph retriever initialization failed.")
     return _graph_retriever
 
 
@@ -214,6 +228,247 @@ def _load_offline_graph() -> PaperGraph | None:
     _offline_graph_cache = PaperGraph.load(graph_path)
     _offline_graph_mtime = mtime
     return _offline_graph_cache
+
+
+def _resolve_graph_node(graph_obj: PaperGraph, node_id: str) -> dict[str, object] | None:
+    if node_id in graph_obj.chunks:
+        c = graph_obj.chunks[node_id]
+        return {
+            "id": c.id,
+            "label": c.id,
+            "type": "Chunk",
+            "paper_id": c.paper_id,
+            "source": c.source,
+            "page_start": c.page_start,
+            "page_end": c.page_end,
+            "section_title": c.section_title,
+            "paragraph_index": c.paragraph_index,
+            "text": c.text,
+            "contains_formula": c.contains_formula,
+            "contains_image": c.contains_image,
+            "formula_placeholders": c.formula_placeholders,
+            "image_placeholders": c.image_placeholders,
+        }
+
+    if node_id in graph_obj.papers:
+        p = graph_obj.papers[node_id]
+        return {
+            "id": p.id,
+            "label": p.title,
+            "type": "Paper",
+            "title": p.title,
+            "authors": p.authors,
+            "year": p.year,
+            "venue": p.venue,
+            "filepath": p.filepath,
+        }
+
+    if node_id in graph_obj.freq_bands:
+        f = graph_obj.freq_bands[node_id]
+        return {
+            "id": f.id,
+            "label": f.name,
+            "type": "FrequencyBand",
+            "name": f.name,
+            "min_mhz": f.min_mhz,
+            "max_mhz": f.max_mhz,
+            "aliases": f.aliases,
+        }
+
+    if node_id in graph_obj.antenna_types:
+        a = graph_obj.antenna_types[node_id]
+        return {
+            "id": a.id,
+            "label": a.name,
+            "type": "AntennaType",
+            "name": a.name,
+            "aliases": a.aliases,
+        }
+
+    if node_id in graph_obj.scenarios:
+        s = graph_obj.scenarios[node_id]
+        return {
+            "id": s.id,
+            "label": s.name,
+            "type": "Scenario",
+            "name": s.name,
+            "aliases": s.aliases,
+        }
+
+    if node_id in graph_obj.directivities:
+        d = graph_obj.directivities[node_id]
+        return {
+            "id": d.id,
+            "label": d.name,
+            "type": "Directivity",
+            "name": d.name,
+            "aliases": d.aliases,
+        }
+
+    if node_id in graph_obj.techniques:
+        t = graph_obj.techniques[node_id]
+        return {
+            "id": t.id,
+            "label": t.name,
+            "type": "Technique",
+            "name": t.name,
+            "aliases": t.aliases,
+        }
+
+    if node_id in graph_obj.metrics:
+        m = graph_obj.metrics[node_id]
+        return {
+            "id": m.id,
+            "label": m.name,
+            "type": "PerformanceMetric",
+            "name": m.name,
+            "aliases": m.aliases,
+            "unit": m.unit,
+        }
+
+    # Compatibility for graph-fusion synthetic nodes from /graph:
+    # - src::<paper_source>
+    # - ent::<entity_text>
+    if node_id.startswith("src::"):
+        src_name = node_id[len("src::") :].strip()
+        src_name_lower = src_name.lower()
+        for paper in graph_obj.papers.values():
+            title = str(getattr(paper, "title", "") or "")
+            filepath = str(getattr(paper, "filepath", "") or "")
+            if title == src_name or filepath.endswith(src_name):
+                return {
+                    "id": paper.id,
+                    "label": title or src_name,
+                    "type": "Paper",
+                    "title": title,
+                    "authors": paper.authors,
+                    "year": paper.year,
+                    "venue": paper.venue,
+                    "filepath": filepath,
+                }
+            if src_name_lower and (
+                src_name_lower in title.lower() or src_name_lower in filepath.lower() or title.lower() in src_name_lower
+            ):
+                return {
+                    "id": paper.id,
+                    "label": title or src_name,
+                    "type": "Paper",
+                    "title": title,
+                    "authors": paper.authors,
+                    "year": paper.year,
+                    "venue": paper.venue,
+                    "filepath": filepath,
+                }
+
+        return {
+            "id": node_id,
+            "label": src_name or node_id,
+            "type": "Paper",
+            "title": src_name or node_id,
+            "source_only": True,
+        }
+
+    if node_id.startswith("ent::"):
+        ent_text = node_id[len("ent::") :].strip()
+        ent_lower = ent_text.lower()
+
+        def _match_name_or_alias(name: str, aliases: list[str] | tuple[str, ...]) -> bool:
+            if name.lower() == ent_lower:
+                return True
+            return any(str(a).lower() == ent_lower for a in aliases or [])
+
+        for col in (
+            graph_obj.freq_bands,
+            graph_obj.antenna_types,
+            graph_obj.scenarios,
+            graph_obj.directivities,
+            graph_obj.techniques,
+            graph_obj.metrics,
+        ):
+            for item in col.values():
+                name = str(getattr(item, "name", "") or "")
+                aliases = getattr(item, "aliases", []) or []
+                if _match_name_or_alias(name, aliases):
+                    return _resolve_graph_node(graph_obj, item.id)
+
+        return {
+            "id": node_id,
+            "label": ent_text or node_id,
+            "type": "Entity",
+            "name": ent_text or node_id,
+            "synthetic": True,
+        }
+
+    return None
+
+
+def _collect_evidence_chunks(graph_obj: PaperGraph, node_id: str, top_k: int) -> list[dict[str, object]]:
+    scored: dict[str, dict[str, object]] = {}
+
+    def _upsert_chunk(chunk_id: str, confidence: float, edge_type: str, extraction_method: str) -> None:
+        if chunk_id not in graph_obj.chunks:
+            return
+        chunk = graph_obj.chunks[chunk_id]
+        payload = {
+            "chunk_id": chunk.id,
+            "paper_id": chunk.paper_id,
+            "source": chunk.source,
+            "page_start": chunk.page_start,
+            "page_end": chunk.page_end,
+            "section_title": chunk.section_title,
+            "paragraph_index": chunk.paragraph_index,
+            "text": chunk.text,
+            "contains_formula": chunk.contains_formula,
+            "contains_image": chunk.contains_image,
+            "formula_placeholders": chunk.formula_placeholders,
+            "image_placeholders": chunk.image_placeholders,
+            "confidence": confidence,
+            "edge_type": edge_type,
+            "extraction_method": extraction_method,
+        }
+        existed = scored.get(chunk.id)
+        if existed is None or confidence > float(existed.get("confidence", 0.0) or 0.0):
+            scored[chunk.id] = payload
+
+    for edge in graph_obj.edges.values():
+        if edge.target_id != node_id:
+            continue
+        if edge.source_id not in graph_obj.chunks:
+            continue
+        conf = float(edge.attributes.get("confidence", edge.weight or 0.0) or 0.0)
+        _upsert_chunk(
+            edge.source_id,
+            conf,
+            edge.edge_type.value,
+            str(edge.attributes.get("extraction_method", "incoming_chunk_link")),
+        )
+
+    if node_id in graph_obj.papers:
+        for edge in graph_obj.edges.values():
+            if edge.source_id != node_id or edge.target_id not in graph_obj.chunks:
+                continue
+            conf = float(edge.attributes.get("confidence", 0.9) or 0.9)
+            _upsert_chunk(edge.target_id, conf, edge.edge_type.value, "paper_contains")
+
+    paper_ids: set[str] = set()
+    for edge_id in graph_obj.reverse_adjacency.get(node_id, []):
+        e = graph_obj.edges.get(edge_id)
+        if e is None:
+            continue
+        if e.edge_type.value == "FROM_PAPER" and e.source_id in graph_obj.papers:
+            paper_ids.add(e.source_id)
+
+    for paper_id in paper_ids:
+        for edge_id in graph_obj.adjacency.get(paper_id, []):
+            e = graph_obj.edges.get(edge_id)
+            if e is None or e.target_id not in graph_obj.chunks:
+                continue
+            conf = float(e.attributes.get("confidence", 0.55) or 0.55)
+            _upsert_chunk(e.target_id, conf, e.edge_type.value, "entity_via_paper")
+
+    ranked = sorted(scored.values(), key=lambda x: float(x.get("confidence", 0.0) or 0.0), reverse=True)
+    return ranked[:top_k]
+
 
 
 @app.get("/health")
@@ -719,6 +974,69 @@ def graph_view(
             "metrics": sorted(metric_entities),
         },
         "elapsed_ms": elapsed_ms,
+    }
+
+
+@app.get("/graph/node/{node_id:path}")
+def graph_node_detail(node_id: str, top_k_chunks: int = Query(8, ge=1, le=30)) -> dict[str, object]:
+    graph_obj = _load_offline_graph()
+    if graph_obj is None:
+        raise HTTPException(status_code=404, detail="offline graph not available")
+
+    node = _resolve_graph_node(graph_obj, node_id)
+    if node is None:
+        raise HTTPException(status_code=404, detail=f"node not found: {node_id}")
+
+    node_type = str(node.get("type", "Entity"))
+
+    neighbor_edges = list(dict.fromkeys(graph_obj.adjacency.get(node_id, []) + graph_obj.reverse_adjacency.get(node_id, [])))
+    neighbors: list[dict[str, object]] = []
+    for edge_id in neighbor_edges:
+        edge = graph_obj.edges.get(edge_id)
+        if edge is None:
+            continue
+        neighbor_id = edge.target_id if edge.source_id == node_id else edge.source_id
+        neighbor = _resolve_graph_node(graph_obj, neighbor_id)
+        if neighbor is None:
+            continue
+        neighbors.append(
+            {
+                "id": neighbor.get("id", neighbor_id),
+                "label": neighbor.get("label", neighbor_id),
+                "type": neighbor.get("type", "Entity"),
+                "edge_type": edge.edge_type.value,
+                "confidence": float(edge.attributes.get("confidence", edge.weight or 0.0) or 0.0),
+            }
+        )
+
+    if node_type == "Chunk":
+        evidence_chunks = [
+            {
+                "chunk_id": node.get("id", node_id),
+                "paper_id": node.get("paper_id", ""),
+                "source": node.get("source", ""),
+                "page_start": node.get("page_start", 0),
+                "page_end": node.get("page_end", 0),
+                "section_title": node.get("section_title", "Unknown"),
+                "paragraph_index": node.get("paragraph_index", 0),
+                "text": node.get("text", ""),
+                "contains_formula": bool(node.get("contains_formula", False)),
+                "contains_image": bool(node.get("contains_image", False)),
+                "formula_placeholders": list(node.get("formula_placeholders", [])),
+                "image_placeholders": list(node.get("image_placeholders", [])),
+                "confidence": 1.0,
+                "edge_type": "SELF",
+                "extraction_method": "direct_chunk",
+            }
+        ]
+    else:
+        evidence_chunks = _collect_evidence_chunks(graph_obj, node_id, top_k=top_k_chunks)
+
+    return {
+        "node": node,
+        "neighbors": neighbors,
+        "evidence_chunks": evidence_chunks,
+        "neighbor_count": len(neighbors),
     }
 
 if __name__ == "__main__":

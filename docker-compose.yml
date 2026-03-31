@@ -9,10 +9,16 @@ services:
       - "8000:8000"
     env_file:
       - ./RAG/.env
+    environment:
+      - EMBEDDING_MODEL_PATH=/models/embedding
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
     volumes:
       - ./RAG/Papers:/app/Papers
       - ./RAG/Chroma_db:/app/Chroma_db
       - ./RAG/logs:/app/logs
+      - /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf:/models/embedding:ro
     depends_on:
       - redis
 
@@ -24,8 +30,14 @@ services:
     command: celery -A tasks.celery_app.celery_app worker --loglevel=INFO
     env_file:
       - ./RAG/.env
+    environment:
+      - EMBEDDING_MODEL_PATH=/models/embedding
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
     volumes:
       - ./RAG/logs:/app/logs
+      - /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf:/models/embedding:ro
     depends_on:
       - redis
 
