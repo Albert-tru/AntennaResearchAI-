@@ -79,6 +79,8 @@ def build_runtime(args: argparse.Namespace) -> Runtime:
         max_context_chars=args.max_context_chars,
         per_chunk_chars=args.per_chunk_chars,
         top_k=args.top_k,
+        graph_top_k=args.graph_top_k,
+        graph_hops=args.graph_hops,
     )
 
 
@@ -137,12 +139,27 @@ def cmd_ask(args: argparse.Namespace) -> None:
     print(state.get("answer", ""))
 
     citations = state.get("citations", []) or []
+    route = state.get("route", "rag")
+    route_conf = float(state.get("route_confidence", 0.0) or 0.0)
+    route_reason = state.get("route_reason", "")
     if citations:
         print("\n## Citations")
         for i, citation in enumerate(citations, 1):
             print(f"- [{i}] {citation}")
 
-    logging.info(f"ask done in {elapsed_ms:.0f} ms, citations={len(citations)}")
+    print("\n## Route")
+    print(f"- path: {route}")
+    print(f"- confidence: {route_conf:.2f}")
+    if route_reason:
+        print(f"- reason: {route_reason}")
+
+    trace = state.get("retrieval_trace", []) or []
+    if trace:
+        print("\n## Trace")
+        for step in trace:
+            print(f"- {step}")
+
+    logging.info(f"ask done in {elapsed_ms:.0f} ms, route={route}, citations={len(citations)}")
 
 
 def cmd_batch_ask(args: argparse.Namespace) -> None:
@@ -174,6 +191,8 @@ def cmd_batch_ask(args: argparse.Namespace) -> None:
                 "index": i,
                 "query": query,
                 "answer": state.get("answer", ""),
+                "route": state.get("route", "rag"),
+                "route_confidence": float(state.get("route_confidence", 0.0) or 0.0),
                 "citations": state.get("citations", []) or [],
                 "elapsed_ms": elapsed_ms,
             }
@@ -207,6 +226,8 @@ def main() -> None:
     parser.add_argument("--max-context-chars", type=int, default=int(os.getenv("MAX_CONTEXT_CHARS", "4000")), help="Max context length in chars")
     parser.add_argument("--per-chunk-chars", type=int, default=int(os.getenv("PER_CHUNK_CHARS", "300")), help="Per-chunk display length")
     parser.add_argument("--top-k", type=int, default=int(os.getenv("TOP_K", "6")), help="Top-k retrieval results")
+    parser.add_argument("--graph-top-k", type=int, default=int(os.getenv("GRAPH_TOP_K", os.getenv("TOP_K", "6"))), help="Top-k graph retrieval results")
+    parser.add_argument("--graph-hops", type=int, default=int(os.getenv("GRAPH_HOPS", "1")), help="Graph expansion hops")
 
     subparsers = parser.add_subparsers(dest="command", help="Command to run")
     subparsers.add_parser("build-db", help="Build Chroma vector DB from papers")

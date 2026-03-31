@@ -1,0 +1,18 @@
+name: Deploy Compose
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 打包部署清单
+        run: |
+          tar -czf release.tgz docker-compose.yml RAG frontend .github
+      - name: 产物上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-release
+          path: release.tgz

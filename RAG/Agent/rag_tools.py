@@ -15,6 +15,13 @@ from sentence_transformers import SentenceTransformer
 logger = logging.getLogger(__name__)
 
 
+def _env_bool(key: str, default: bool = False) -> bool:
+    raw = os.getenv(key)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass
 class LLMConfig:
     base_url: str = os.getenv("VLLM_BASE_URL", "http://192.168.16.1:11434")
@@ -26,6 +33,7 @@ class LLMConfig:
     max_retries: int = int(os.getenv("OLLAMA_MAX_RETRIES", "2"))
     retry_backoff_sec: float = float(os.getenv("OLLAMA_RETRY_BACKOFF_SEC", "0.6"))
     max_tokens_ceiling: int = int(os.getenv("VLLM_MAX_TOKENS_CEILING", "2048"))
+    ollama_think: bool = _env_bool("OLLAMA_THINK", False)
 
 
 class LLMClient:
@@ -40,12 +48,15 @@ class LLMClient:
         last_error: Exception | None = None
         attempts = max(0, int(self.config.max_retries)) + 1
         num_predict = max(128, int(self.config.max_tokens))
+        think_enabled = bool(self.config.ollama_think)
 
         for attempt in range(1, attempts + 1):
             payload = {
                 "model": self.config.model,
                 "prompt": full_prompt,
                 "stream": False,
+                # Prefer direct answers for API stability and lower latency.
+                "think": think_enabled,
                 "options": {
                     "temperature": self.config.temperature,
                     "num_predict": num_predict,
@@ -67,6 +78,12 @@ class LLMClient:
 
                 thinking = str(result.get("thinking", "")).strip()
                 done_reason = str(result.get("done_reason", "")).strip().lower()
+
+                if thinking and think_enabled:
+                    logger.warning("Ollama returned thinking-only output; retry with think=false")
+                    think_enabled = False
+                    continue
+
                 if thinking and done_reason == "length" and num_predict < self.config.max_tokens_ceiling:
                     bumped = min(self.config.max_tokens_ceiling, max(num_predict * 2, 1024))
                     logger.warning(

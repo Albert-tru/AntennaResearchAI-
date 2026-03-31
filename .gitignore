@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+
+# Node
+node_modules/
+.next/
+
+# Env
+.env
+.env.local
+RAG/.env
+frontend/.env.local
+
+# Runtime
+*.log
+RAG/logs/
+
+# Data / large artifacts
+RAG/Bert_model/
+RAG/LLM/
+RAG/Papers/
+RAG/Chroma_db/

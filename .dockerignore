@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+.env.local
+.next/cache
+.vscode
+__pycache__
+*.pyc
+.pytest_cache
+.venv
+venv
+RAG/logs
+RAG/Data/raw_papers
+.DS_Store

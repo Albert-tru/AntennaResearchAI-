@@ -13,6 +13,9 @@ import chromadb
 import fitz
 from rank_bm25 import BM25Okapi
 
+from mcp_tools import antenna_calc, depth_estimator, param_validator, unit_convert
+
+from .graph_rag import LocalGraphRAG
 from .rag_tools import EmbeddingClient, Reranker
 
 
@@ -177,6 +180,10 @@ class HybridRetriever:
         vec_hits = self.db.similarity_search(query, top_k=top_k_vec)
         bm_hits = self.bm25.search(query, top_k=top_k_bm25)
 
+        chapter_match = re.search(r"第\s*([一二三四五六七八九十百0-9]+)\s*章", query)
+        source_hint_match = re.search(r"([\u4e00-\u9fff]{2,8})的论文", query)
+        source_hint = source_hint_match.group(1) if source_hint_match else ""
+
         merged: dict[str, dict[str, Any]] = {}
         for rank, item in enumerate(vec_hits, start=1):
             rid = item["id"]
@@ -188,22 +195,78 @@ class HybridRetriever:
             merged[rid]["rrf"] = merged[rid].get("rrf", 0.0) + 1.0 / (60.0 + rank)
 
         candidates = sorted(merged.values(), key=lambda x: float(x.get("rrf", 0.0)), reverse=True)
-        candidates = candidates[: max(top_k_final * 2, top_k_final)]
+        candidates = candidates[: max(top_k_final * 3, top_k_final)]
+
+        for item in candidates:
+            bonus = 0.0
+            text = str(item.get("text", ""))
+            source = str(item.get("source", ""))
+            if chapter_match:
+                chapter_tag = chapter_match.group(1)
+                if f"第{chapter_tag}章" in text or f"第 {chapter_tag} 章" in text:
+                    bonus += 0.45
+                if "本章" in text or "章节" in text or "chapter" in text.lower():
+                    bonus += 0.12
+            if source_hint and source_hint in source:
+                bonus += 0.25
+            item["retrieval_bonus"] = bonus
 
         if self.reranker:
             docs = [str(x.get("text", "")) for x in candidates]
             rerank_scores = self.reranker.score(query, docs)
             for i, s in enumerate(rerank_scores):
                 candidates[i]["rerank_score"] = float(s)
-            candidates.sort(key=lambda x: (float(x.get("rerank_score", 0.0)), float(x.get("rrf", 0.0))), reverse=True)
+            candidates.sort(
+                key=lambda x: (
+                    float(x.get("rerank_score", 0.0)) + float(x.get("retrieval_bonus", 0.0)),
+                    float(x.get("rrf", 0.0)),
+                ),
+                reverse=True,
+            )
         else:
-            candidates.sort(key=lambda x: float(x.get("rrf", 0.0)), reverse=True)
+            candidates.sort(
+                key=lambda x: float(x.get("rrf", 0.0)) + float(x.get("retrieval_bonus", 0.0)),
+                reverse=True,
+            )
 
         final_hits = candidates[:top_k_final]
         for i, x in enumerate(final_hits, start=1):
             x["rank"] = i
-            x["score"] = float(x.get("rerank_score", x.get("rrf", 0.0)))
+            x["score"] = float(x.get("rerank_score", x.get("rrf", 0.0))) + float(x.get("retrieval_bonus", 0.0))
         return final_hits
+
+
+@dataclass
+class GraphRetriever:
+    """GraphRAG retriever that re-ranks hybrid hits using local graph expansion."""
+
+    base_retriever: HybridRetriever
+    hops: int = 1
+
+    def __post_init__(self) -> None:
+        self.graph_rag = LocalGraphRAG()
+
+    def retrieve(self, query: str, top_k: int = 8) -> list[dict[str, Any]]:
+        base_hits = self.base_retriever.retrieve(query, top_k_final=max(top_k, 12))
+        return self.graph_rag.retrieve(query=query, base_hits=base_hits, top_k=top_k, hops=self.hops)
+
+
+class ToolRunner:
+    """Tool execution shim for antenna domain requests."""
+
+    def run(self, query: str) -> dict[str, Any]:
+        text = (query or "").lower()
+        if "单位" in text or "convert" in text:
+            r = unit_convert(value=1.0, from_unit="ghz", to_unit="mhz")
+            return r.__dict__
+        if "深度" in text or "depth" in text:
+            r = depth_estimator(freq_mhz=500.0, epsilon_r=9.0)
+            return r.__dict__
+        if "参数" in text or "校验" in text or "validate" in text:
+            r = param_validator({"freq_ghz": 1.0, "bandwidth_mhz": 600, "target_depth_m": 6.0})
+            return r.__dict__
+        r = antenna_calc(freq_ghz=1.0, velocity_factor=0.7)
+        return r.__dict__
 
 
 def build_index_from_papers(

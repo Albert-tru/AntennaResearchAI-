@@ -1,0 +1,64 @@
+services:
+  backend:
+    build:
+      context: ./RAG
+      dockerfile: Dockerfile.fast
+    container_name: antenna-rag-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./RAG/.env
+    environment:
+      - EMBEDDING_MODEL_PATH=/models/embedding
+      - PAPERS_DIR=/app/Papers
+      - CHROMA_PATH=/app/Chroma_db
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+    volumes:
+      - ./RAG/Papers:/app/Papers
+      - ./RAG/Chroma_db:/app/Chroma_db
+      - ./RAG/logs:/app/logs
+      - /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf:/models/embedding:ro
+    depends_on:
+      - redis
+
+  worker:
+    build:
+      context: ./RAG
+      dockerfile: Dockerfile.fast
+    container_name: antenna-rag-worker
+    command: celery -A tasks.celery_app.celery_app worker --loglevel=INFO
+    env_file:
+      - ./RAG/.env
+    environment:
+      - EMBEDDING_MODEL_PATH=/models/embedding
+      - PAPERS_DIR=/app/Papers
+      - CHROMA_PATH=/app/Chroma_db
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+    volumes:
+      - ./RAG/Papers:/app/Papers
+      - ./RAG/Chroma_db:/app/Chroma_db
+      - ./RAG/logs:/app/logs
+      - /mnt/c/Users/Admin/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/c9745ed1d9f207416be6d2e6f8de32d1f16199bf:/models/embedding:ro
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: antenna-rag-redis
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.fast
+    container_name: antenna-rag-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_BASE=http://localhost:8000
+    depends_on:
+      - backend

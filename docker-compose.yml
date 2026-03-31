@@ -1,0 +1,48 @@
+version: "3.9"
+services:
+  backend:
+    build:
+      context: ./RAG
+      dockerfile: Dockerfile
+    container_name: antenna-rag-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./RAG/.env
+    volumes:
+      - ./RAG/Papers:/app/Papers
+      - ./RAG/Chroma_db:/app/Chroma_db
+      - ./RAG/logs:/app/logs
+    depends_on:
+      - redis
+
+  worker:
+    build:
+      context: ./RAG
+      dockerfile: Dockerfile
+    container_name: antenna-rag-worker
+    command: celery -A tasks.celery_app.celery_app worker --loglevel=INFO
+    env_file:
+      - ./RAG/.env
+    volumes:
+      - ./RAG/logs:/app/logs
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: antenna-rag-redis
+    ports:
+      - "6379:6379"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: antenna-rag-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE=http://localhost:8000
+    depends_on:
+      - backend
