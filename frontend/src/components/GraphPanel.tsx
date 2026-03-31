@@ -487,8 +487,8 @@ export default function GraphPanel({
                             const rawText = String(ev.text || "");
                             const normalizedText = normalizeEvidenceText(rawText);
                             const isExpanded = Boolean(expandedEvidenceIds[evidenceId]);
-                            const needsPreview = normalizedText.length > 320;
-                            const previewText = needsPreview ? `${normalizedText.slice(0, 320)}...` : normalizedText;
+                            const needsPreview = normalizedText.length > 180;
+                            const previewText = needsPreview ? `${normalizedText.slice(0, 180)}...` : normalizedText;
                             const shownText = isExpanded ? normalizedText : previewText;
 
                             return (

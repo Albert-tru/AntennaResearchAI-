@@ -1,6 +1,7 @@
 # AntennaResearchAI
 
 面向探地雷达 / 钻孔天线研究的本地优先智能助手。
+旨在构建个人知识检索系统，引入我设定的科研关键词【天线、定向性、工作频段、应用场景、天线效果等】，以图的方式构建论文之间内在的检索关系，激发创新灵感。
 
 本仓库当前是一个可运行的全栈系统：
 - 后端：FastAPI + LangGraph + Chroma + BM25 + 可选 GraphRAG
@@ -153,6 +154,21 @@ python3 main.py batch-ask --queries-file ../test_queries.json
 - `CELERY_RESULT_BACKEND`
 - `SIM_JOB_DIR`（仿真任务输出目录，默认 `logs/sim_jobs`）
 
+## 7. 目前效果预览（2026/3/31）
+
+### 构建的知识图谱概览
+![alt text](<JL2ISF{]CJN4)CVHHO`L{@R.png>)
+
+### 点击节点可高亮，并在右侧显示节点的详细信息与证据段落
+（高亮好丑，我致歉，实在不知道怎么拷打ai了）
+![alt text](<3M2PO2%014JHNE$~G$U){@6.png>)
+
+![alt text](<N64X}O%)4{VC@%UPXIT~S4A.png>)
+
+### 问答功能
+其实问答功能也和向量检索链路、图谱检索链路挂钩了，本来想的能够流式地展示检索图的路径，还没实现
+![alt text](<`HL$~{M2FJZ_0S9Z]]}A}(J.png>)
+
 ## 7. MCP 与 Agent 的关系
 
 - `mcp_tools.py` 是领域工具函数本体
@@ -175,6 +191,7 @@ python3 main.py batch-ask --queries-file ../test_queries.json
 3. 为检索与仿真接口补充自动化测试（最小冒烟 + 回归）
 4. 将文档元数据结构化（SQLite/SQLAlchemy）并用于过滤检索
 
+ps：个人感觉最重要的是天线仿真还没验证，这部分弄成了简直大大降低我的牛马研究工作量，交互方面也非常值得考量......
 ---
 
 项目状态：可运行 MVP（RAG/Graph/Tool/Frontend/Async 全链路可用）
